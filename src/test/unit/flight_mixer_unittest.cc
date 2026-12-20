@@ -48,12 +48,14 @@ static float ttaIncrease;
 static bool  wiggleOn;
 static float wiggleAxis[4];
 static timeMs_t nowMs;
+static float pidYawInertia;
 
 extern "C" {
 uint8_t armingFlags;
 float rcCommand[MAX_SUPPORTED_RC_CHANNEL_COUNT];
 
 float pidGetOutput(int axis) { return pidOutput[axis]; }
+float pidGetYawInertiaPrecomp(void) { return pidYawInertia; }
 float pidGetCollective(void) { return pidCollective; }
 float getRcDeflection(int axis) { return rcDeflection[axis]; }
 float getThrottle(void) { return 0; }
@@ -94,6 +96,7 @@ class MixerTest : public ::testing::Test {
         for (auto &v : wiggleAxis) v = 0;
         for (auto &v : rcCommand) v = 0;
         pidCollective = 0;
+        pidYawInertia = 0;
         governorOutput = 0;
         spooledUp = true;
         ttaIncrease = 0;
@@ -775,4 +778,48 @@ TEST_F(MixerTest, ValidateRules)
     EXPECT_EQ(0, r1->output);
     EXPECT_EQ(0, r1->offset);
     EXPECT_EQ(0, r1->weight);
+}
+
+/** Tail motor demand for TTA **/
+
+TEST_F(MixerTest, TailMotorFloorIsTheHigherOfIdleAndTrim)
+{
+    mixerConfigMutable()->tail_motor_idle = 50;
+    mixerConfigMutable()->tail_center_trim = 20;
+    init();
+    EXPECT_NEAR(0.05f, getTailMotorFloor(), EPS);
+    mixerConfigMutable()->tail_center_trim = 80;
+    init();
+    EXPECT_NEAR(0.08f, getTailMotorFloor(), EPS);
+}
+
+TEST_F(MixerTest, TailMotorDemandFollowsTheRotorDirection)
+{
+    mixerConfigMutable()->tail_center_trim = 100;
+    for (const auto direction : {DIR_CW, DIR_CCW}) {
+        SCOPED_TRACE(direction);
+        mixerConfigMutable()->main_rotor_dir = direction;
+        init();
+        setPid(0, 0, 0.3f * mixerRotationSign(), 0);
+        EXPECT_NEAR(0.4f, getTailMotorDemand(), EPS);
+    }
+}
+
+TEST_F(MixerTest, TailMotorDemandLeavesTheInertiaPrecompOut)
+{
+    init();
+    const float limit = mixerInputs(MIXER_IN_STABILIZED_YAW)->max / 1000.0f;
+
+    // Inside the limits, and far past them: the precomp must not show up either way
+    for (const float yaw : {0.2f, limit + 0.5f, -limit - 0.5f}) {
+        SCOPED_TRACE(yaw);
+        pidYawInertia = 0;
+        setPid(0, 0, yaw, 0);
+        const float steady = getTailMotorDemand();
+        for (const float precomp : {-0.1f, 0.1f}) {
+            pidYawInertia = precomp;
+            setPid(0, 0, yaw + precomp, 0);
+            EXPECT_NEAR(steady, getTailMotorDemand(), EPS);
+        }
+    }
 }

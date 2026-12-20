@@ -56,6 +56,18 @@ the throttle input/curve again, plus only the TTA increment. Models tuned
 on 4.6 will see a much lower throttle and headspeed than before: re-check the
 throttle curve and headspeed before the first flight (#567).
 
+**Re-tune TTA on motorised tails with the ELECTRIC governor.** TTA is now a
+loop of its own instead of an offset inside the governor. It starts when the
+yaw PID asks for less tail throttle than the idle allows, holds the governor,
+and adds main motor throttle directly. The governor gains no longer change
+the TTA response, and the governor no longer works against it.
+
+- `gov_tta_gain`: 125 adds as much main throttle as the tail throttle is short.
+- `gov_tta_limit`: the headspeed ceiling above the target [%]. The assist fades out towards it.
+
+TTA is still disabled by default (`gov_tta_gain = 0`). Variable pitch tails and
+the DIRECT and NITRO modes are unchanged.
+
 ## MSP Changes
 
 - API version 12.10 (#484)

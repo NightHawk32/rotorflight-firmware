@@ -97,6 +97,12 @@ float pidGetOutput(int axis)
     return pid.data[axis].pidSum;
 }
 
+float pidGetYawInertiaPrecomp(void)
+{
+    // Main rotor inertia precomp included in the yaw output, with direction
+    return pid.precomp.yawInertiaPrecomp;
+}
+
 float pidGetCollective(void)
 {
     return pid.collective;
@@ -110,6 +116,7 @@ const pidAxisData_t * pidGetAxisData(void)
 void INIT_CODE pidReset(void)
 {
     memset(pid.data, 0, sizeof(pid.data));
+    pid.precomp.yawInertiaPrecomp = 0;
 }
 
 void INIT_CODE pidResetAxisError(int axis)
@@ -953,6 +960,9 @@ static void pidApplyPrecomp(void)
 
     // Total precomp with direction
     const float totalPrecomp = (mainPrecomp + torquePrecomp) * masterGain;
+
+    // Inertia part of the yaw output. It reacts to the headspeed, so TTA leaves it out.
+    pid.precomp.yawInertiaPrecomp = torquePrecomp * masterGain;
 
     // Add to YAW feedforward
     pid.data[FD_YAW].F += totalPrecomp;

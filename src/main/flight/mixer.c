@@ -139,6 +139,23 @@ float getCyclicDeflection(void)
     return mixer.cyclicTotal;
 }
 
+float getTailMotorFloor(void)
+{
+    // Motorised tail: below this throttle the tail motor can't follow the yaw PID any more
+    return fmaxf(mixer.tailMotorIdle, mixer.tailCenterTrim);
+}
+
+float getTailMotorDemand(void)
+{
+    // Motorised tail: throttle the yaw PID asks for, before the idle limit. The inertia precomp
+    // is left out, because it reacts to the headspeed change TTA makes. It must be taken out
+    // before the input limits: subtracted from a limited value, it would come back inverted.
+    const mixerInput_t *in = mixerInputs(MIXER_IN_STABILIZED_YAW);
+    const float yaw = constrainf(pidGetOutput(PID_YAW) - pidGetYawInertiaPrecomp(), in->min / 1000.0f, in->max / 1000.0f);
+
+    return yaw * mixerRotationSign() + mixer.tailCenterTrim;
+}
+
 bool mixerSaturated(uint8_t index)
 {
     return (mixer.saturation[index] > 0);

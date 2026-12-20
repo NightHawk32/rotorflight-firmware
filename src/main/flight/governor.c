@@ -45,6 +45,7 @@
 #include "flight/governor.h"
 #include "flight/mixer.h"
 #include "flight/pid.h"
+#include "flight/setpoint.h"
 
 
 // Headspeed quality levels
@@ -216,6 +217,14 @@ typedef struct {
     float           ttaLimit;
     filter_t        ttaFilter;
 
+    // Separate TTA loop (motorised tail, electric governor)
+    bool            useTTALoop;
+    bool            ttaActive;
+    float           ttaLoopP;
+    float           ttaBase;
+    float           ttaAssist;
+    difFilter_t     ttaSpeedFilter;
+
     // Timeouts
     long            throttleHoldTimeout;
     long            autorotationTimeout;
@@ -252,6 +261,10 @@ float getGovernorOutput(void)
 
 float getTTAIncrease(void)
 {
+    // Separate loop: the headspeed above the requested, while TTA is adding to it
+    if (gov.useTTALoop)
+        return gov.ttaActive ? constrainf(gov.currentHeadSpeed / gov.requestedHeadSpeed - 1.0f, 0, gov.ttaLimit) : 0;
+
     return gov.ttaAdd;
 }
 
@@ -391,12 +404,19 @@ static inline bool isAutorotation(void)
     return gov.useAutorotation && gov.throttleInput >= gov.autoThrottle;
 }
 
+static void govStopTTA(void)
+{
+    gov.ttaActive = false;
+    gov.ttaAssist = 0;
+}
+
 static void govChangeState(govState_e newState)
 {
     if (gov.state != newState) {
         gov.state = newState;
         gov.stateEntryTime = millis();
         gov.stateResetReq = true;
+        govStopTTA();
         gov.pidSpoolupActive = false;
         gov.bypassActive = false;
     }
@@ -512,7 +532,7 @@ static float govCalcTTA(void)
 {
     float ttaAdd = 0;
 
-    if (gov.useTorqueAssist) {
+    if (gov.useTorqueAssist && !gov.useTTALoop) {
         float YAW = mixerGetInput(MIXER_IN_STABILIZED_YAW);
         float TTA = filterApply(&gov.ttaFilter, YAW) * getSpoolUpRatio() * gov.ttaGain;
         float headroom = 0;
@@ -531,6 +551,81 @@ static float govCalcTTA(void)
     }
 
     return ttaAdd;
+}
+
+/*
+ * Separate TTA loop (motorised tail, electric governor)
+ *
+ * The main motor is either governed, or driven by TTA:
+ *
+ *  - Governed: the governor runs alone. Nothing from TTA enters it.
+ *  - TTA: the yaw PID asks for less tail throttle than the idle allows, so the tail
+ *    can't follow. The governor is held at its last throttle, and TTA adds
+ *    main rotor torque on top, directly as throttle, in proportion to the shortfall.
+ *
+ * The governor takes over whenever it asks for more throttle than TTA, so TTA can
+ * never pull the headspeed below the target. The assist fades out towards the
+ * headspeed ceiling set by gov_tta_limit, independent of the governor gains.
+ *
+ * At the end of TTA the governor continues from the current headspeed and the held
+ * throttle, and takes the headspeed back to the target at the tracking rate.
+ */
+#define GOV_TTA_LANDED_DEADBAND 0.10f   // tail throttle below the idle before TTA starts when landed
+#define GOV_TTA_SPEED_CUTOFF    20.0f   // headspeed rate bandwidth [Hz]
+#define GOV_TTA_SPEED_LEAD      0.05f   // headspeed prediction [s]
+#define GOV_TTA_FADE_SLOPE      4.0f    // max assist per headspeed left below the ceiling
+
+static float govTTALoop(float governed)
+{
+    const float tail = getTailMotorDemand();
+
+    // The airborne detection follows the sticks, so a calm hover can read as landed. TTA must
+    // stay available then, but only for a clear demand: on the ground the tail just idles, and a
+    // small steady demand would hold the governor for no reason.
+    const float start = getTailMotorFloor() - (isAirborne() ? 0 : GOV_TTA_LANDED_DEADBAND);
+    const float error = filterApply(&gov.ttaFilter, start - tail);
+
+    // Headspeed above the requested, predicted ahead by the lag of the RPM filter and the motor
+    const float speed = gov.currentHeadSpeed / gov.fullHeadSpeed;
+    const float ahead = speed + difFilterApply(&gov.ttaSpeedFilter, speed) * GOV_TTA_SPEED_LEAD;
+    const float excess = ahead * gov.fullHeadSpeed / gov.requestedHeadSpeed - 1.0f;
+    const float room = constrainf((gov.ttaLimit - excess) * GOV_TTA_FADE_SLOPE, 0, 1);
+
+    const bool allowed = gov.motorRPMGood && !isGovSuspend();
+
+    float output = governed;
+
+    if (!gov.ttaActive && allowed && error > 0) {
+        gov.ttaActive = true;
+        gov.ttaBase = governed - gov.F;
+    }
+
+    if (gov.ttaActive) {
+        if (allowed && error > 0) {
+            gov.ttaAssist = fminf(gov.ttaLoopP * error, room);
+            output = gov.ttaBase + gov.F + gov.ttaAssist;
+        }
+        else {
+            if (gov.currentHeadSpeed > gov.targetHeadSpeed) {
+                gov.targetHeadSpeed = fminf(gov.currentHeadSpeed, gov.requestedHeadSpeed * (1.0f + gov.ttaLimit));
+                gov.I = gov.ttaBase;
+                // The governor terms of this cycle still use the old target
+                output = gov.ttaBase + gov.F;
+            }
+            govStopTTA();
+        }
+    }
+
+    DEBUG(TTA, 0, error * 1000);
+    DEBUG(TTA, 1, excess * 1000);
+    DEBUG(TTA, 2, room * 1000);
+    DEBUG(TTA, 3, gov.ttaAssist * 1000);
+    DEBUG(TTA, 4, gov.targetHeadSpeed);
+    DEBUG(TTA, 5, gov.ttaBase * 1000);
+    DEBUG(TTA, 6, gov.ttaActive);
+    DEBUG(TTA, 7, tail * 1000);
+
+    return output;
 }
 
 static float govCalcDynMinThrottle(float minThrottle)
@@ -944,10 +1039,13 @@ static void govPIDControl(float minThrottle, float maxThrottle, float maxRate)
     // Reset requested
     else if (gov.stateResetReq) {
         // Expected PID output
-        const float pidTarget = gov.throttleOutput / gov.voltageCompGain;
+        const float pidTarget = gov.throttleOutput / gov.voltageCompGain - gov.ttaAssist;
 
         // Adjust I to prevent throttle jumps
         gov.I = pidTarget - (gov.P + gov.D + gov.F);
+
+        // TTA starts over
+        govStopTTA();
 
         // Do it once when requested
         gov.stateResetReq = false;
@@ -955,6 +1053,15 @@ static void govPIDControl(float minThrottle, float maxThrottle, float maxRate)
 
     // Governor PIDF sum
     gov.pidSum = gov.P + gov.I + gov.C + gov.D + gov.F;
+
+    // TTA takes over while it asks for more than the governor, which is then held
+    if (gov.useTTALoop) {
+        const float tta = govTTALoop(gov.pidSum);
+        if (tta > gov.pidSum) {
+            gov.pidSum = tta;
+            gov.C = 0;
+        }
+    }
 
     // Generate throttle signal
     const float throttle = gov.pidSum * gov.voltageCompGain;
@@ -1529,6 +1636,10 @@ static void INIT_CODE govInitTTA(const pidProfile_t *pidProfile)
         gov.ttaLimit = pidProfile->governor.tta_limit / 100.0f;
         gov.useTorqueAssist = true;
 
+        // Motorised tail with the electric governor: TTA is a loop of its own
+        gov.useTTALoop = (gov.govMode == GOV_MODE_ELECTRIC) && mixerIsTailMode(TAIL_MODE_MOTORIZED);
+        gov.ttaLoopP = pidProfile->governor.tta_gain / 125.0f;
+
         if (gov.govMode == GOV_MODE_ELECTRIC)
             gov.ttaGain /= gov.K * gov.Kp;
     }
@@ -1537,6 +1648,7 @@ static void INIT_CODE govInitTTA(const pidProfile_t *pidProfile)
         gov.ttaGain = 0;
         gov.ttaLimit = 0;
         gov.useTorqueAssist = false;
+        gov.useTTALoop = false;
     }
 }
 
@@ -1665,6 +1777,7 @@ void INIT_CODE governorInit(const pidProfile_t *pidProfile)
             lowpassFilterInit(&gov.motorVoltageFilter, LPF_PT2, governorConfig()->gov_pwr_filter, gyro.targetRateHz, 0);
             lowpassFilterInit(&gov.motorRPMFilter, LPF_PT2, governorConfig()->gov_rpm_filter, gyro.targetRateHz, 0);
             lowpassFilterInit(&gov.ttaFilter, LPF_PT2, governorConfig()->gov_tta_filter, gyro.targetRateHz, 0);
+            difFilterInit(&gov.ttaSpeedFilter, GOV_TTA_SPEED_CUTOFF, gyro.targetRateHz);
             lowpassFilterInit(&gov.precompFilter, LPF_PT2, governorConfig()->gov_ff_filter, gyro.targetRateHz, 0);
 
             governorInitProfile(pidProfile);

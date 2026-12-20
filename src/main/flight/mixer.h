@@ -72,6 +72,9 @@ float mixerGetOutput(uint8_t index);
 
 float getCyclicDeflection(void);
 
+float getTailMotorDemand(void);
+float getTailMotorFloor(void);
+
 bool mixerSaturated(uint8_t index);
 bool mixerTakeStabilizedSaturation(void);
 void mixerSaturateInput(uint8_t index);

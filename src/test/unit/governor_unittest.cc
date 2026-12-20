@@ -37,6 +37,10 @@ struct {
     float collective;
     bool throttleOff;
     bool bypass;
+    bool suspend;
+    bool airborne;
+    float rpm;
+    float tailDemand;
     timeMs_t now;
 } input;
 }
@@ -53,10 +57,13 @@ bool isThrottleOff(void) { return input.throttleOff; }
 float getRcDeflection(int axis) { return axis == COLLECTIVE ? input.collective : 0; }
 float mixerGetInput(uint8_t index) { return index == MIXER_IN_STABILIZED_YAW ? input.yaw : 0; }
 float getCyclicDeflection(void) { return 0; }
-bool IS_RC_MODE_ACTIVE(boxId_e boxId) { return boxId == BOXGOVBYPASS && input.bypass; }
+bool IS_RC_MODE_ACTIVE(boxId_e boxId) { return (boxId == BOXGOVBYPASS && input.bypass) || (boxId == BOXGOVSUSPEND && input.suspend); }
 uint8_t getMotorCount(void) { return 1; }
 float getMainGearRatio(void) { return 0.1f; }
-float getMotorRawRPMf(uint8_t) { return 20000; }
+float getMotorRawRPMf(uint8_t) { return input.rpm; }
+bool isAirborne(void) { return input.airborne; }
+float getTailMotorFloor(void) { return 0.05f; }
+float getTailMotorDemand(void) { return input.tailDemand; }
 bool isMotorFastRpmSourceActive(uint8_t) { return true; }
 timeMs_t millis(void) { return input.now; }
 float pidGetDT(void) { return 0.001f; }
@@ -78,6 +85,7 @@ protected:
     {
         input = {};
         input.throttleOff = true;
+        input.rpm = 20000;
         input.now = 1000;
         armingFlags = 0;
         gyro = {};
@@ -335,4 +343,206 @@ TEST_F(GovernorDirectTest, BypassRemainsCurveDriven)
         EXPECT_NEAR(0.20f, getTTAIncrease(), 1e-6f);
         EXPECT_NEAR(test.output, getGovernorOutput(), 1e-6f);
     }
+}
+
+// Separate TTA loop: electric governor with a motorised tail.
+// Headspeed 2000 = 20000 motor rpm, tail idle 0.05, 1 kHz loop.
+class GovernorTTALoopTest : public GovernorDirectTest {
+protected:
+    void SetUp() override
+    {
+        GovernorDirectTest::SetUp();
+        governorConfigMutable()->gov_mode = GOV_MODE_ELECTRIC;
+        governorConfigMutable()->gov_tracking_time = 50;
+        governorConfigMutable()->gov_d_filter = 50;
+        mixerConfigMutable()->tail_rotor_mode = TAIL_MODE_MOTORIZED;
+        profile.governor.gain = 50;
+        profile.governor.p_gain = 30;
+        profile.governor.i_gain = 60;
+        profile.governor.p_limit = 20;
+        profile.governor.i_limit = 95;
+        profile.governor.d_limit = 20;
+        profile.governor.f_limit = 100;
+        profile.governor.collective_curve = 20;
+        profile.governor.tta_gain = 50;         // 0.4 throttle per unit of tail demand
+        profile.governor.tta_limit = 20;
+        input.airborne = true;
+        input.tailDemand = 0.25f;
+    }
+
+    void HeadSpeed(float ratio) { input.rpm = 20000 * ratio; }
+
+    void Run(int n) { while (n--) Update(); }
+
+    void EnterGoverned()
+    {
+        ASSERT_NO_FATAL_FAILURE(InitDisarmed());
+        input.throttle = 0.50f;
+        input.throttleOff = false;
+        armingFlags = ARMED;
+        for (int i = 0; i < 5000 && getGovernorState() != GOV_STATE_ACTIVE; ++i)
+            Update();
+        ASSERT_EQ(GOV_STATE_ACTIVE, getGovernorState());
+        Run(500);       // the headspeed starts with a step from zero
+    }
+};
+
+TEST_F(GovernorTTALoopTest, GovernedWhileTheTailIsInControl)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = 0.06f;
+    Run(500);
+    EXPECT_NEAR(base, getGovernorOutput(), 1e-4f);
+    EXPECT_FLOAT_EQ(0, getTTAIncrease());
+}
+
+TEST_F(GovernorTTALoopTest, AssistIsThrottleIndependentOfTheGovernorGains)
+{
+    for (int gain : {25, 50, 100}) {
+        SCOPED_TRACE(gain);
+        profile.governor.gain = gain;
+        input.tailDemand = 0.25f;
+        HeadSpeed(1);
+        ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+        const float base = getGovernorOutput();
+        input.tailDemand = -0.20f;              // 0.25 below the idle
+        Run(5);
+        EXPECT_NEAR(base + 0.4f * 0.25f, getGovernorOutput(), 1e-3f);
+        HeadSpeed(1.05f);                       // the governor must not pull it back
+        Run(100);
+        EXPECT_NEAR(base + 0.4f * 0.25f, getGovernorOutput(), 1e-3f);
+    }
+}
+
+TEST_F(GovernorTTALoopTest, AssistEndsAtTheHeadSpeedCeiling)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = -1.0f;
+    HeadSpeed(1.20f);
+    Run(1000);
+    EXPECT_LE(getGovernorOutput(), base + 2e-3f);
+}
+
+TEST_F(GovernorTTALoopTest, GovernorWinsWhenTheHeadSpeedIsLow)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = 0.04f;                   // TTA active, but asks for next to nothing
+    HeadSpeed(0.90f);
+    Run(200);
+    EXPECT_GT(getGovernorOutput(), base + 0.10f);
+}
+
+TEST_F(GovernorTTALoopTest, HandbackIsBumpless)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = -0.20f;
+    HeadSpeed(1.10f);
+    Run(200);
+    input.tailDemand = 0.25f;
+    Update();
+    const float first = getGovernorOutput();
+    EXPECT_NEAR(base, first, 0.02f);            // the assist is gone, the held throttle stays
+    for (int i = 0; i < 100; i++) {
+        const float last = getGovernorOutput();
+        Update();
+        EXPECT_NEAR(last, getGovernorOutput(), 0.005f);
+    }
+    EXPECT_LT(getGovernorOutput(), first);      // and the governor takes the headspeed back
+}
+
+TEST_F(GovernorTTALoopTest, NoAssistWhenSuspended)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.suspend = true;
+    input.tailDemand = -1.0f;
+    Run(300);
+    EXPECT_NEAR(base, getGovernorOutput(), 1e-4f);
+}
+
+// A calm hover can read as landed, so TTA must still answer a clear demand
+TEST_F(GovernorTTALoopTest, LandedNeedsAClearDemand)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.airborne = false;
+    input.tailDemand = 0.0f;                    // 0.05 below the idle
+    Run(1000);
+    EXPECT_NEAR(base, getGovernorOutput(), 1e-4f);
+    input.tailDemand = -0.25f;                  // 0.30 below the idle
+    Run(1000);
+    EXPECT_NEAR(base + 0.4f * 0.2f, getGovernorOutput(), 1e-3f);
+}
+
+// The RPM filter lags, so a rising headspeed has to end the assist before the ceiling
+TEST_F(GovernorTTALoopTest, RisingHeadSpeedFadesTheAssistEarly)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = -0.95f;                  // asks for 0.4
+    for (int i = 0; i < 60; i++) {              // 2.5 per second
+        HeadSpeed(1 + 0.0025f * i);
+        Update();
+    }
+    EXPECT_LT(getGovernorOutput(), base + 0.02f);   // 15 % now, 20 % within the lead time
+    HeadSpeed(1.05f);
+    Run(200);
+    EXPECT_NEAR(base + 0.4f, getGovernorOutput(), 2e-3f);
+}
+
+TEST_F(GovernorTTALoopTest, ProfileReloadDoesNotKeepTheAssistInTheGovernor)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = -0.75f;
+    Run(50);
+    ASSERT_GT(getGovernorOutput(), base + 0.2f);
+    governorInitProfile(&profile);
+    input.tailDemand = 0.25f;
+    Run(5);
+    EXPECT_NEAR(base, getGovernorOutput(), 0.01f);
+}
+
+TEST_F(GovernorTTALoopTest, DisablingMidAssistDoesNotKeepItInTheGovernor)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = -0.75f;
+    Run(50);
+    ASSERT_GT(getGovernorOutput(), base + 0.2f);
+    profile.governor.tta_gain = 0;
+    governorInitProfile(&profile);
+    Run(5);
+    EXPECT_NEAR(base, getGovernorOutput(), 0.01f);
+    EXPECT_FLOAT_EQ(0, getTTAIncrease());
+}
+
+TEST_F(GovernorTTALoopTest, ThrottleHoldEndsTTA)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    input.tailDemand = -0.75f;
+    HeadSpeed(1.05f);
+    Run(200);
+    ASSERT_GT(getTTAIncrease(), 0.04f);
+    input.throttleOff = true;
+    Update();
+    ASSERT_NE(GOV_STATE_ACTIVE, getGovernorState());
+    EXPECT_FLOAT_EQ(0, getTTAIncrease());
+}
+
+TEST_F(GovernorTTALoopTest, PitchTailStaysInTheGovernor)
+{
+    mixerConfigMutable()->tail_rotor_mode = TAIL_MODE_VARIABLE;
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = -1.0f;
+    Run(5);
+    EXPECT_NEAR(base, getGovernorOutput(), 1e-4f);
+    input.yaw = 0.10f;
+    Update();
+    EXPECT_NEAR(0.4f * 0.10f / 1.5f, getTTAIncrease(), 1e-6f);
 }
