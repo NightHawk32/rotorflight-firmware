@@ -40,6 +40,7 @@ extern "C" {
 
 // Inputs to the mixer, set by the tests
 static float pidOutput[3];
+static float pidSlowOutput[3];
 static float pidCollective;
 static float rcDeflection[4];
 static float governorOutput;
@@ -55,6 +56,8 @@ uint8_t armingFlags;
 float rcCommand[MAX_SUPPORTED_RC_CHANNEL_COUNT];
 
 float pidGetOutput(int axis) { return pidOutput[axis]; }
+float pidGetSlowOutput(int axis) { return pidSlowOutput[axis]; }
+float pidGetPidFrequency(void) { return 1000; }
 float pidGetYawInertiaPrecomp(void) { return pidYawInertia; }
 float pidGetCollective(void) { return pidCollective; }
 float getRcDeflection(int axis) { return rcDeflection[axis]; }
@@ -92,6 +95,7 @@ class MixerTest : public ::testing::Test {
         mixerConfigMutable()->collective_tilt_correction_neg = 0;
 
         for (auto &v : pidOutput) v = 0;
+        for (auto &v : pidSlowOutput) v = 0;
         for (auto &v : rcDeflection) v = 0;
         for (auto &v : wiggleAxis) v = 0;
         for (auto &v : rcCommand) v = 0;
@@ -115,6 +119,7 @@ class MixerTest : public ::testing::Test {
     void init()
     {
         mixerInit();
+        mixerInitFilters();
     }
 
     void setPid(float roll, float pitch, float yaw, float coll)
@@ -778,6 +783,85 @@ TEST_F(MixerTest, ValidateRules)
     EXPECT_EQ(0, r1->output);
     EXPECT_EQ(0, r1->offset);
     EXPECT_EQ(0, r1->weight);
+}
+
+/** Tail motor lead **/
+
+class MixerTailLeadTest : public MixerTest {
+  protected:
+    void setup(int mode = TAIL_MODE_MOTORIZED)
+    {
+        mixerConfigMutable()->tail_rotor_mode = mode;
+        mixerConfigMutable()->tail_motor_idle = 100;
+        init();
+        governorOutput = 0.5f;
+        for (int i = 0; i < 300; i++)
+            step(0.9f, 0.9f);
+    }
+
+    void step(float throttle, float slow)
+    {
+        pidOutput[PID_YAW] = throttle * mixerRotationSign();
+        pidSlowOutput[PID_YAW] = slow * mixerRotationSign();
+        mixerUpdate(0);
+    }
+
+    // Ramp at rate per second for n PID cycles (1 kHz); returns the last throttle
+    float ramp(float from, float rate, int n)
+    {
+        float throttle = from;
+        for (int i = 0; i < n; i++) {
+            throttle += rate / 1000;
+            step(throttle, throttle);
+        }
+        return throttle;
+    }
+
+    float tail() { return mixerGetInput(MIXER_IN_STABILIZED_YAW); }
+};
+
+TEST_F(MixerTailLeadTest, FallingThrottleLeads)
+{
+    for (const auto direction : {DIR_CW, DIR_CCW}) {
+        SCOPED_TRACE(direction);
+        mixerConfigMutable()->main_rotor_dir = direction;
+        setup();
+        const float throttle = ramp(0.9f, -5, 100);
+        EXPECT_NEAR(throttle - (5 - 2) * 0.015f, tail(), 1e-3f);
+    }
+}
+
+TEST_F(MixerTailLeadTest, SteadySlowAndRisingThrottleIsUnchanged)
+{
+    setup();
+    EXPECT_NEAR(0.9f, tail(), EPS);
+    float throttle = ramp(0.9f, -1.5f, 200);
+    EXPECT_NEAR(throttle, tail(), EPS);
+    throttle = ramp(throttle, 2, 100);
+    EXPECT_NEAR(throttle, tail(), EPS);
+}
+
+TEST_F(MixerTailLeadTest, FastTermsDoNotTriggerIt)
+{
+    setup();
+    step(0.5f, 0.9f);   // D or B spike: the slow terms stay
+    EXPECT_NEAR(0.5f, tail(), EPS);
+}
+
+TEST_F(MixerTailLeadTest, TakesAtMostHalfTheMarginAboveTheIdle)
+{
+    setup();
+    step(0.5f, -5.0f);
+    EXPECT_NEAR(0.1f + 0.5f * (0.5f - 0.1f), tail(), EPS);
+    step(0.05f, -10.0f);
+    EXPECT_NEAR(0.1f, tail(), EPS);
+}
+
+TEST_F(MixerTailLeadTest, OnlyForMotorisedTails)
+{
+    setup(TAIL_MODE_BIDIRECTIONAL);
+    const float throttle = ramp(0.9f, -5, 100);
+    EXPECT_NEAR(throttle, tail(), EPS);
 }
 
 /** Tail motor demand for TTA **/

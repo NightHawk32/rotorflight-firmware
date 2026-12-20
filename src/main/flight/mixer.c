@@ -67,6 +67,7 @@ typedef struct {
     float           tailCenterTrim;
     float           tailMotorIdle;
     int8_t          tailMotorDirection;
+    difFilter_t     tailLeadFilter;
 
     float           swashTrim[3];
 
@@ -422,6 +423,32 @@ static float mixerCollectiveScale(float SC, float SR, float SP)
     return SC * scale;
 }
 
+/*
+ * Tail motor lead
+ *
+ * The tail motor spins down slower than it spins up, so a falling command is lowered
+ * early. Slow changes inside the deadband are ignored. The rate comes from the P, I and F
+ * terms only, so D and B spikes don't trigger it. The lead takes away at most half of the
+ * margin above the idle.
+ */
+#define TAIL_LEAD_TIME          0.015f  // lead [s]
+#define TAIL_LEAD_CUTOFF        10.0f   // rate bandwidth [Hz]
+#define TAIL_LEAD_DEADBAND      2.0f    // [throttle/s]
+#define TAIL_LEAD_LIMIT         0.5f
+
+static float mixerTailMotorLead(float throttle)
+{
+    const float slow = pidGetSlowOutput(PID_YAW) * mixerRotationSign() + mixer.tailCenterTrim;
+    const float rate = difFilterApply(&mixer.tailLeadFilter, slow);
+
+    if (rate < -TAIL_LEAD_DEADBAND) {
+        const float lead = (rate + TAIL_LEAD_DEADBAND) * TAIL_LEAD_TIME;
+        throttle += fmaxf(lead, -TAIL_LEAD_LIMIT * fmaxf(throttle - mixer.tailMotorIdle, 0));
+    }
+
+    return throttle;
+}
+
 static void mixerUpdateMotorizedTail(void)
 {
     // Motorized tail control
@@ -431,6 +458,9 @@ static void mixerUpdateMotorizedTail(void)
 
         // Add center trim
         float throttle = yaw + mixer.tailCenterTrim;
+
+        // Compensate the slow spin-down
+        throttle = mixerTailMotorLead(throttle);
 
         // Apply minimum throttle
         throttle = fmaxf(throttle, mixer.tailMotorIdle);
@@ -800,6 +830,12 @@ void mixerUpdateMapping(void)
                 break;
         }
     }
+}
+
+void INIT_CODE mixerInitFilters(void)
+{
+    // Needs the PID loop rate, so runs after pidInit()
+    difFilterInit(&mixer.tailLeadFilter, TAIL_LEAD_CUTOFF, pidGetPidFrequency());
 }
 
 void INIT_CODE mixerInit(void)

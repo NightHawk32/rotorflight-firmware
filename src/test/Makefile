@@ -194,6 +194,8 @@ flight_imu_unittest_SRC := \
 
 
 flight_mixer_unittest_SRC :=  \
+		$(USER_DIR)/common/filter.c \
+		$(USER_DIR)/common/maths.c \
 		$(USER_DIR)/flight/mixer.c \
 		$(USER_DIR)/pg/mixer.c \
 		$(USER_DIR)/pg/pg.c \

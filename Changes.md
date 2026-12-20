@@ -65,6 +65,10 @@ the TTA response, and the governor no longer works against it.
 - `gov_tta_gain`: 125 adds as much main throttle as the tail throttle is short.
 - `gov_tta_limit`: the headspeed ceiling above the target [%]. The assist fades out towards it.
 
+The tail motor command is now also lowered slightly early when it falls fast, because
+the motor spins down slower than it spins up. This applies to every motorised tail,
+with or without TTA: check the yaw stops on the first flight.
+
 TTA is still disabled by default (`gov_tta_gain = 0`). Variable pitch tails and
 the DIRECT and NITRO modes are unchanged.
 
