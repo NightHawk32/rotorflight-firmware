@@ -1,0 +1,162 @@
+Early help runs, 2026-12-20. exp = prototype + early-help-experiment.patch, lead = final commit, pr = PR #606, loop = prototype without lead.
+r_* = 0.2 s stick ramps, x_* = instant stick steps. pred = predicted tail demand [ms], tail = tail motor lead [ms], land = prediction also when landed.
+== bsyou4jao
+lf_L20                   peak +20.7% min  -0.5% | +start  65.2 +stop 119.0 -start 146.8 -stop  66.1 +flick  67.9/122.6 -flick  38.5/ 51.8 | sum   678
+lf_L20_gov100            peak +20.9% min  -1.0% | +start  65.3 +stop 119.1 -start 144.6 -stop  66.0 +flick  68.0/122.5 -flick  38.6/ 51.7 | sum   676
+lf_L20_gov25             peak +20.8% min  -0.4% | +start  65.2 +stop 117.3 -start 156.8 -stop  66.3 +flick  68.3/122.0 -flick  38.5/ 51.0 | sum   685
+lf_L20_rep               peak +20.7% min  -0.5% | +start  65.3 +stop 119.1 -start 146.7 -stop  65.7 +flick  67.9/122.6 -flick  38.5/ 51.6 | sum   677
+lf_L40                   peak +39.4% min  -0.4% | +start  64.7 +stop 102.0 -start 115.2 -stop  66.7 +flick  69.6/106.2 -flick  51.7/ 66.9 | sum   643
+lf_L60                   peak +58.9% min  -0.4% | +start  65.3 +stop  85.7 -start 100.7 -stop  66.5 +flick  70.2/ 96.7 -flick  64.0/ 81.9 | sum   631
+lf_L60_i0                peak +58.9% min  -0.4% | +start  65.1 +stop  85.9 -start 100.9 -stop  67.0 +flick  69.3/ 96.5 -flick  63.8/ 82.8 | sum   631
+x_PRbank_L20             peak +32.8% min  -1.4% | +start  65.0 +stop 111.1 -start 128.4 -stop  66.0 +flick  69.5/107.2 -flick  44.1/ 65.3 | sum   657
+x_PRfull_L10             peak +21.4% min  -1.8% | +start  65.5 +stop 117.7 -start 156.6 -stop  62.7 +flick  72.2/126.7 -flick  38.9/ 46.8 | sum   687
+x_PRlead_L20             peak +22.9% min  -0.3% | +start  65.0 +stop 115.2 -start 163.0 -stop  64.1 +flick  69.9/131.6 -flick  38.0/ 47.5 | sum   694
+x_PRthr_L20              peak +23.1% min  -0.6% | +start  64.9 +stop 116.3 -start 162.5 -stop  65.4 +flick  67.9/121.1 -flick  38.3/ 57.5 | sum   694
+x_base_L20               peak +20.7% min  -0.5% | +start  64.9 +stop 118.4 -start 146.9 -stop  66.0 +flick  67.7/122.5 -flick  38.5/ 51.5 | sum   676
+x_base_L30               peak +29.8% min  -0.4% | +start  64.7 +stop 111.1 -start 126.3 -stop  66.6 +flick  70.0/113.1 -flick  44.0/ 56.7 | sum   653
+x_both_L20               peak +20.9% min  -0.7% | +start  65.3 +stop 116.9 -start 137.9 -stop  62.5 +flick  71.7/129.6 -flick  38.4/ 42.3 | sum   665
+x_bothland_L20           peak +21.0% min  -0.7% | +start  65.4 +stop 115.9 -start 137.7 -stop  62.6 +flick  71.9/129.8 -flick  38.4/ 43.1 | sum   665
+x_filt0_L20              peak +20.8% min  -0.5% | +start  65.1 +stop 117.6 -start 144.1 -stop  65.5 +flick  68.3/121.1 -flick  38.4/ 51.0 | sum   671
+x_pred100_L20            peak +21.7% min  -0.3% | +start  65.3 +stop 119.0 -start 137.7 -stop  64.2 +flick  68.3/121.6 -flick  37.2/ 48.4 | sum   662
+x_pred100land_L20        peak +21.6% min  -0.2% | +start  64.7 +stop 121.0 -start 131.8 -stop  64.6 +flick  68.7/121.2 -flick  37.2/ 48.2 | sum   657
+x_pred30_L20             peak +21.3% min  -0.6% | +start  65.4 +stop 119.4 -start 139.6 -stop  64.8 +flick  69.7/121.0 -flick  38.5/ 50.3 | sum   669
+x_pred60_L20             peak +21.9% min  -0.3% | +start  65.0 +stop 119.4 -start 138.7 -stop  64.3 +flick  69.2/120.8 -flick  37.6/ 49.6 | sum   665
+x_pred60_L20_rep         peak +21.9% min  -0.3% | +start  64.8 +stop 119.1 -start 138.7 -stop  64.2 +flick  69.3/120.9 -flick  37.6/ 49.2 | sum   664
+x_pred60_L30             peak +30.9% min  -0.3% | +start  65.6 +stop 112.0 -start 123.9 -stop  63.9 +flick  68.8/111.6 -flick  43.9/ 55.5 | sum   645
+x_pred60land_L20         peak +21.9% min  -0.3% | +start  65.5 +stop 120.4 -start 132.4 -stop  65.4 +flick  68.8/121.1 -flick  37.7/ 49.7 | sum   661
+x_pred60land_L30         peak +31.0% min  -0.2% | +start  65.3 +stop 113.9 -start 122.5 -stop  64.5 +flick  69.4/111.9 -flick  43.9/ 55.8 | sum   647
+x_pred60land_filt0_L20   peak +22.1% min  -0.4% | +start  65.4 +stop 119.6 -start 131.9 -stop  64.5 +flick  69.3/120.3 -flick  37.6/ 49.4 | sum   658
+x_tail30_L20             peak +20.8% min  -0.2% | +start  65.4 +stop 117.6 -start 144.2 -stop  63.9 +flick  69.7/133.9 -flick  38.3/ 42.0 | sum   675
+x_tail60_L20             peak +20.8% min  -0.2% | +start  69.0 +stop 117.2 -start 144.0 -stop  66.3 +flick  73.5/139.9 -flick  38.3/ 41.4 | sum   690
+x_vibmoves_base          peak +20.8% min  -0.5% | +start  66.1 +stop 118.6 -start 144.6 -stop  65.9 +flick  68.1/123.0 -flick  38.5/ 51.2 | sum   676
+x_vibmoves_pred60land    peak +21.8% min  -0.3% | +start  65.5 +stop 119.8 -start 132.6 -stop  65.7 +flick  69.3/120.4 -flick  37.6/ 46.9 | sum   658
+bench_loop               mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   1.2 pp    22 @11.6Hz thr sd 0.000 | mid: hs  3477.. 3500 ripple sd   1.1 pp     7 @11.5Hz thr sd 0.001 | yaw-: hs  5539.. 5736 ripple sd   5.7 pp    22 @12.4Hz thr sd 0.022 |
+bench_x_bothland         mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd  33.2 pp   578 @ 2.8Hz thr sd 0.000 | mid: hs  4353.. 4913 ripple sd   0.6 pp     6 @22.3Hz thr sd 0.000 | yaw-: hs  5415.. 5461 ripple sd   5.7 pp    21 @12.4Hz thr sd 0.015 |
+bench_x_filt0            mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.9Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   7.5 pp   123 @ 2.7Hz thr sd 0.000 | mid: hs  3379.. 3686 ripple sd   1.8 pp    20 @ 3.0Hz thr sd 0.038 | yaw-: hs  5456.. 5478 ripple sd   5.8 pp    22 @12.4Hz thr sd 0.015 |
+bench_x_pred60           mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   1.2 pp    22 @11.6Hz thr sd 0.000 | mid: hs  3477.. 3500 ripple sd   1.0 pp     7 @11.5Hz thr sd 0.001 | yaw-: hs  5539.. 5737 ripple sd   5.6 pp    22 @12.4Hz thr sd 0.022 |
+bench_x_pred60land       mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd  33.0 pp   575 @ 2.8Hz thr sd 0.000 | mid: hs  4356.. 4916 ripple sd   0.6 pp     6 @31.8Hz thr sd 0.000 | yaw-: hs  5415.. 5461 ripple sd   5.7 pp    21 @12.4Hz thr sd 0.015 |
+coll_loop                hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 5.8 | flight hs  -2.0..+53.7% ripple  44.9 pp   801 alt 10..15 tail idle  7%
+hold_loop                hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.4@ 5.9 | flight hs  -0.3..+55.1% ripple  41.3 pp   847 alt 11..14 tail idle  5%
+coll_x_pred60land        hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.7@ 5.8 | flight hs  -2.0..+58.9% ripple  56.3 pp   805 alt 10..15 tail idle  6%
+hold_x_pred60land        hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.6@ 5.8 | flight hs  -0.2..+55.0% ripple  50.4 pp  1038 alt 11..14 tail idle  4%
+hover_vib_loop             rpm max +0.3% thr sd 0.0065 yaw sd 2.21 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_loop_rep2        rpm max +0.3% thr sd 0.0065 yaw sd 2.23 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_x_bothland       rpm max +6.2% thr sd 0.0078 yaw sd 2.27 dps  TTA demand>0 0.34% of frames  bank max 3775  excursions [(33.92, 33.95), (36.92, 37.0)]
+hover_vib_x_filt0          rpm max +0.3% thr sd 0.0065 yaw sd 2.20 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_x_pred60         rpm max +4.0% thr sd 0.0070 yaw sd 2.23 dps  TTA demand>0 0.11% of frames  bank max 3656  excursions [(33.9, 33.94)]
+hover_vib_x_pred60land     rpm max +3.6% thr sd 0.0069 yaw sd 2.22 dps  TTA demand>0 0.11% of frames  bank max 3658  excursions [(33.92, 33.96)]
+== bil75io0c
+r_PR_L20                 peak +22.3% min  -0.6% | +start  99.7 +stop 128.6 -start 183.5 -stop  90.0 +flick  96.0/145.9 -flick  37.4/ 88.3 | sum   869
+r_PRfull_L20             peak +33.1% min  -1.4% | +start  95.7 +stop 123.0 -start 148.2 -stop  84.5 +flick  89.9/132.9 -flick  43.1/ 89.7 | sum   807
+r_PRthr_L20              peak +22.1% min  -0.6% | +start 100.1 +stop 130.7 -start 183.1 -stop  89.6 +flick  96.2/145.3 -flick  37.5/ 87.8 | sum   870
+r_base_L20               peak +20.9% min  -0.4% | +start 100.5 +stop 133.0 -start 171.5 -stop  90.6 +flick  96.3/147.0 -flick  37.2/ 88.1 | sum   864
+r_base_L30               peak +29.8% min  -0.3% | +start 100.6 +stop 121.7 -start 149.0 -stop  90.7 +flick  95.0/138.0 -flick  43.9/ 97.9 | sum   837
+r_pred60_L20             peak +22.9% min  -0.3% | +start 100.4 +stop 133.1 -start 158.4 -stop  88.0 +flick  94.2/144.4 -flick  36.9/ 86.5 | sum   842
+r_pred60_L30             peak +32.4% min  -0.3% | +start 100.4 +stop 122.2 -start 143.3 -stop  87.7 +flick  93.8/133.2 -flick  43.9/ 97.1 | sum   822
+r_tail30_L20             peak +20.8% min  -0.3% | +start  95.3 +stop 130.8 -start 167.9 -stop  83.2 +flick  91.7/154.2 -flick  37.0/ 79.3 | sum   839
+x_gain100_L20            peak +20.8% min  -0.4% | +start  65.1 +stop 117.7 -start 141.8 -stop  65.9 +flick  69.5/121.3 -flick  38.5/ 51.5 | sum   671
+x_gain75_L20             peak +20.8% min  -0.5% | +start  65.4 +stop 118.4 -start 144.4 -stop  65.9 +flick  69.1/121.6 -flick  38.5/ 51.6 | sum   675
+== bkbl80125
+r_PR_L20                 peak +22.3% min  -0.6% | +start  99.7 +stop 128.6 -start 183.5 -stop  90.0 +flick  96.0/145.9 -flick  37.4/ 88.3 | sum   869
+r_PRfull_L20             peak +33.1% min  -1.4% | +start  95.7 +stop 123.0 -start 148.2 -stop  84.5 +flick  89.9/132.9 -flick  43.1/ 89.7 | sum   807
+r_PRfull_L20_rep         peak +33.1% min  -1.4% | +start  95.8 +stop 122.5 -start 148.1 -stop  84.3 +flick  90.0/133.2 -flick  43.1/ 89.9 | sum   807
+r_PRthr_L20              peak +22.1% min  -0.6% | +start 100.1 +stop 130.7 -start 183.1 -stop  89.6 +flick  96.2/145.3 -flick  37.5/ 87.8 | sum   870
+r_base_L20               peak +20.9% min  -0.4% | +start 100.5 +stop 133.0 -start 171.5 -stop  90.6 +flick  96.3/147.0 -flick  37.2/ 88.1 | sum   864
+r_base_L20_rep           peak +20.9% min  -0.4% | +start 100.7 +stop 132.4 -start 171.9 -stop  90.4 +flick  96.2/146.5 -flick  37.3/ 87.9 | sum   863
+r_base_L30               peak +29.8% min  -0.3% | +start 100.6 +stop 121.7 -start 149.0 -stop  90.7 +flick  95.0/138.0 -flick  43.9/ 97.9 | sum   837
+r_both_L20               peak +20.8% min  -0.4% | +start  95.4 +stop 130.3 -start 162.4 -stop  82.1 +flick  91.1/148.4 -flick  37.6/ 79.7 | sum   827
+r_pred60_L20             peak +22.9% min  -0.3% | +start 100.4 +stop 133.1 -start 158.4 -stop  88.0 +flick  94.2/144.4 -flick  36.9/ 86.5 | sum   842
+r_pred60_L30             peak +32.4% min  -0.3% | +start 100.4 +stop 122.2 -start 143.3 -stop  87.7 +flick  93.8/133.2 -flick  43.9/ 97.1 | sum   822
+r_tail15_L20             peak +20.8% min  -0.3% | +start  95.6 +stop 131.2 -start 169.2 -stop  84.6 +flick  93.7/151.5 -flick  37.0/ 81.6 | sum   844
+r_tail30_L20             peak +20.8% min  -0.3% | +start  95.3 +stop 130.8 -start 167.9 -stop  83.2 +flick  91.7/154.2 -flick  37.0/ 79.3 | sum   839
+r_tail30_L20_rep         peak +20.8% min  -0.4% | +start  95.6 +stop 130.8 -start 168.4 -stop  83.0 +flick  91.5/154.0 -flick  37.0/ 80.0 | sum   840
+r_tail30_L30             peak +29.8% min  -0.2% | +start  95.6 +stop 120.2 -start 146.4 -stop  83.0 +flick  91.8/142.6 -flick  45.2/ 93.9 | sum   819
+r_tail30_L34             peak +33.5% min  -0.3% | +start  95.5 +stop 116.6 -start 142.5 -stop  83.0 +flick  91.9/139.7 -flick  47.8/ 98.6 | sum   816
+bench_loop               mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   1.2 pp    22 @11.6Hz thr sd 0.000 | mid: hs  3477.. 3500 ripple sd   1.1 pp     7 @11.5Hz thr sd 0.001 | yaw-: hs  5539.. 5736 ripple sd   5.7 pp    22 @12.4Hz thr sd 0.022 |
+bench_x_tail30           mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   1.1 pp    20 @11.6Hz thr sd 0.000 | mid: hs  3482.. 3500 ripple sd   1.0 pp     7 @11.5Hz thr sd 0.001 | yaw-: hs  5539.. 5738 ripple sd   5.7 pp    22 @12.4Hz thr sd 0.022 |
+coll_loop                hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 5.8 | flight hs  -2.0..+53.7% ripple  44.9 pp   801 alt 10..15 tail idle  7%
+x_tail30_coll            hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 5.8 | flight hs  -2.0..+52.1% ripple  41.8 pp   845 alt 10..14 tail idle  7%
+hover_vib_loop             rpm max +0.3% thr sd 0.0065 yaw sd 2.21 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_loop_rep2        rpm max +0.3% thr sd 0.0065 yaw sd 2.23 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_x_bothland       rpm max +6.2% thr sd 0.0078 yaw sd 2.27 dps  TTA demand>0 0.34% of frames  bank max 3775  excursions [(33.92, 33.95), (36.92, 37.0)]
+hover_vib_x_filt0          rpm max +0.3% thr sd 0.0065 yaw sd 2.20 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_x_pred60         rpm max +4.0% thr sd 0.0070 yaw sd 2.23 dps  TTA demand>0 0.11% of frames  bank max 3656  excursions [(33.9, 33.94)]
+hover_vib_x_pred60_s7      rpm max +3.9% thr sd 0.0070 yaw sd 2.23 dps  TTA demand>0 0.11% of frames  bank max 3662  excursions [(33.9, 33.94)]
+hover_vib_x_pred60land     rpm max +3.6% thr sd 0.0069 yaw sd 2.22 dps  TTA demand>0 0.11% of frames  bank max 3658  excursions [(33.92, 33.96)]
+hover_vib_x_tail30         rpm max +0.3% thr sd 0.0065 yaw sd 2.22 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_x_tail30_s7      rpm max +0.3% thr sd 0.0065 yaw sd 2.22 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+== bkpi49czo
+r_PR_L20                 peak +22.3% min  -0.6% | +start  99.7 +stop 128.6 -start 183.5 -stop  90.0 +flick  96.0/145.9 -flick  37.4/ 88.3 | sum   869
+r_PRfull_L20             peak +33.1% min  -1.4% | +start  95.7 +stop 123.0 -start 148.2 -stop  84.5 +flick  89.9/132.9 -flick  43.1/ 89.7 | sum   807
+r_PRfull_L20_rep         peak +33.1% min  -1.4% | +start  95.8 +stop 122.5 -start 148.1 -stop  84.3 +flick  90.0/133.2 -flick  43.1/ 89.9 | sum   807
+r_PRthr_L20              peak +22.1% min  -0.6% | +start 100.1 +stop 130.7 -start 183.1 -stop  89.6 +flick  96.2/145.3 -flick  37.5/ 87.8 | sum   870
+r_base_L20               peak +20.9% min  -0.4% | +start 100.5 +stop 133.0 -start 171.5 -stop  90.6 +flick  96.3/147.0 -flick  37.2/ 88.1 | sum   864
+r_base_L20_rep           peak +20.9% min  -0.4% | +start 100.7 +stop 132.4 -start 171.9 -stop  90.4 +flick  96.2/146.5 -flick  37.3/ 87.9 | sum   863
+r_base_L30               peak +29.8% min  -0.3% | +start 100.6 +stop 121.7 -start 149.0 -stop  90.7 +flick  95.0/138.0 -flick  43.9/ 97.9 | sum   837
+r_base_L34               peak +33.7% min  -0.3% | +start 100.3 +stop 118.2 -start 144.9 -stop  91.2 +flick  94.5/134.7 -flick  46.3/102.1 | sum   832
+r_base_tta0              peak  +0.3% min  -0.3% | +start 100.6 +stop 161.8 -start 214.5 -stop  95.8 +flick  96.3/165.6 -flick  34.9/ 79.1 | sum   949
+r_both_L20               peak +20.8% min  -0.4% | +start  95.4 +stop 130.3 -start 162.4 -stop  82.1 +flick  91.1/148.4 -flick  37.6/ 79.7 | sum   827
+r_lead_L20               peak +20.8% min  -0.3% | +start  95.7 +stop 128.9 -start 166.7 -stop  84.3 +flick  93.6/151.7 -flick  37.1/ 81.4 | sum   839
+r_lead_L30               peak +29.8% min  -0.4% | +start  95.7 +stop 120.4 -start 150.3 -stop  84.6 +flick  93.9/140.0 -flick  45.1/ 94.4 | sum   824
+r_lead_L34               peak +33.5% min  -0.3% | +start  95.5 +stop 117.6 -start 142.9 -stop  84.3 +flick  93.7/137.1 -flick  47.7/ 99.2 | sum   818
+r_lead_tta0              peak  +0.3% min  -0.3% | +start  95.7 +stop 159.5 -start 213.5 -stop  87.3 +flick  93.9/167.9 -flick  35.0/ 74.7 | sum   927
+r_pred60_L20             peak +22.9% min  -0.3% | +start 100.4 +stop 133.1 -start 158.4 -stop  88.0 +flick  94.2/144.4 -flick  36.9/ 86.5 | sum   842
+r_pred60_L30             peak +32.4% min  -0.3% | +start 100.4 +stop 122.2 -start 143.3 -stop  87.7 +flick  93.8/133.2 -flick  43.9/ 97.1 | sum   822
+r_tail15_L20             peak +20.8% min  -0.3% | +start  95.6 +stop 131.2 -start 169.2 -stop  84.6 +flick  93.7/151.5 -flick  37.0/ 81.6 | sum   844
+r_tail30_L20             peak +20.8% min  -0.3% | +start  95.3 +stop 130.8 -start 167.9 -stop  83.2 +flick  91.7/154.2 -flick  37.0/ 79.3 | sum   839
+r_tail30_L20_rep         peak +20.8% min  -0.4% | +start  95.6 +stop 130.8 -start 168.4 -stop  83.0 +flick  91.5/154.0 -flick  37.0/ 80.0 | sum   840
+r_tail30_L30             peak +29.8% min  -0.2% | +start  95.6 +stop 120.2 -start 146.4 -stop  83.0 +flick  91.8/142.6 -flick  45.2/ 93.9 | sum   819
+r_tail30_L34             peak +33.5% min  -0.3% | +start  95.5 +stop 116.6 -start 142.5 -stop  83.0 +flick  91.9/139.7 -flick  47.8/ 98.6 | sum   816
+x_lead_L20               peak +20.8% min  -0.3% | +start  64.5 +stop 117.8 -start 144.6 -stop  63.3 +flick  68.9/129.5 -flick  38.4/ 45.7 | sum   673
+reg_pitch_lead           peak -38.6% min -41.9% | +start  26.3 +stop  18.7 -start  22.0 -stop  22.6 +flick  25.5/ 19.1 -flick  20.0/ 22.8 | sum   177
+reg_pitch_loop           peak -38.6% min -41.9% | +start  26.6 +stop  18.6 -start  22.0 -stop  23.0 +flick  25.4/ 18.9 -flick  19.9/ 22.5 | sum   177
+reg_pitch_ma             peak -38.6% min -41.9% | +start  26.3 +stop  18.5 -start  30.0 -stop  23.4 +flick  25.2/ 18.8 -flick  19.7/ 23.0 | sum   185
+reg_pitch_ma_rep         peak -38.6% min -41.9% | +start  25.7 +stop  19.0 -start  21.7 -stop  23.4 +flick  25.2/ 18.8 -flick  20.3/ 22.4 | sum   176
+reg_pitch_pr             peak -38.6% min -41.9% | +start  26.2 +stop  18.9 -start  22.3 -stop  23.1 +flick  25.5/ 19.0 -flick  20.4/ 22.5 | sum   178
+bench_loop               mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   1.2 pp    22 @11.6Hz thr sd 0.000 | mid: hs  3477.. 3500 ripple sd   1.1 pp     7 @11.5Hz thr sd 0.001 | yaw-: hs  5539.. 5736 ripple sd   5.7 pp    22 @12.4Hz thr sd 0.022 |
+bench_x_lead             mid: hs  3500.. 3500 ripple sd   0.0 pp     0 @ 2.8Hz thr sd 0.000 | yaw+: hs  3500.. 3502 ripple sd   1.2 pp    20 @11.6Hz thr sd 0.000 | mid: hs  3481.. 3500 ripple sd   1.0 pp     7 @11.5Hz thr sd 0.001 | yaw-: hs  5539.. 5738 ripple sd   5.6 pp    22 @12.4Hz thr sd 0.022 |
+coll_loop                hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 5.8 | flight hs  -2.0..+53.7% ripple  44.9 pp   801 alt 10..15 tail idle  7%
+coll_x_lead              hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 6.7 | flight hs  -2.0..+53.3% ripple  42.7 pp   879 alt 10..15 tail idle  7%
+hold_loop                hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.4@ 5.9 | flight hs  -0.3..+55.1% ripple  41.3 pp   847 alt 11..14 tail idle  5%
+hold_x_lead              hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.4@ 5.8 | flight hs  -0.3..+55.1% ripple  40.9 pp   847 alt 11..14 tail idle  4%
+hover_vib_loop             rpm max +0.3% thr sd 0.0065 yaw sd 2.21 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_loop_rep2        rpm max +0.3% thr sd 0.0065 yaw sd 2.23 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+hover_vib_x_lead           rpm max +0.3% thr sd 0.0065 yaw sd 2.21 dps  TTA demand>0 0.00% of frames  bank max 3600  excursions []
+
+== Banking in the prototype (bank = prototype + banking-experiment.patch; TTA_REL = release point, TTA_BANK=0 = no release), 2026-12-21
+r_lead_L20               peak +20.8% min  -0.3% | +start  95.7 +stop 128.9 -start 166.7 -stop  84.3 +flick  93.6/151.7 -flick  37.1/ 81.4 | sum   839
+r_bank5_L20              peak +20.8% min  -0.3% | +start  95.6 +stop 131.1 -start 171.6 -stop  84.5 +flick  93.8/151.7 -flick  36.8/ 83.3 | sum   848
+r_bank65_L20             peak +20.8% min  -0.3% | +start  95.5 +stop 130.6 -start 167.2 -stop  84.3 +flick  93.8/151.4 -flick  36.9/ 81.7 | sum   841
+r_bank8_L20              peak +20.9% min  -0.3% | +start  95.6 +stop 130.8 -start 168.4 -stop  84.5 +flick  93.7/151.4 -flick  37.1/ 83.8 | sum   845
+r_bank8_L34              peak +33.4% min  -0.4% | +start  95.9 +stop 116.4 -start 142.7 -stop  84.5 +flick  93.9/137.3 -flick  47.9/100.3 | sum   819
+r_bank95_L20             peak +20.8% min  -0.3% | +start  95.6 +stop 131.1 -start 169.0 -stop  84.6 +flick  93.8/151.7 -flick  37.1/ 83.0 | sum   846
+r_bank_off_L20           peak +20.8% min  -0.3% | +start  95.6 +stop 131.0 -start 169.2 -stop  84.6 +flick  93.7/151.0 -flick  37.1/ 82.8 | sum   845
+r_lead_L34               peak +33.5% min  -0.3% | +start  95.5 +stop 117.6 -start 142.9 -stop  84.3 +flick  93.7/137.1 -flick  47.7/ 99.2 | sum   818
+r_PRfull_L20             peak +33.1% min  -1.4% | +start  95.7 +stop 123.0 -start 148.2 -stop  84.5 +flick  89.9/132.9 -flick  43.1/ 89.7 | sum   807
+x_lead_L20               peak +20.8% min  -0.3% | +start  64.5 +stop 117.8 -start 144.6 -stop  63.3 +flick  68.9/129.5 -flick  38.4/ 45.7 | sum   673
+x_bank8_L20              peak +20.8% min  -0.3% | +start  64.5 +stop 117.7 -start 143.6 -stop  63.5 +flick  68.6/128.6 -flick  38.4/ 47.6 | sum   673
+coll_bank5               hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 5.8 | flight hs  -2.0..+53.4% ripple  42.5 pp   658 alt 10..15 tail idle  7%
+coll_bank8               hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 5.9 | flight hs  -2.0..+54.1% ripple  42.2 pp   846 alt 10..15 tail idle  7%
+coll_pr_full             hover thr 0.439 tail 0.244 hs  +0.0% ripple  0.5@ 6.6 | flight hs  -4.9..+29.4% ripple  34.6 pp   547 alt 9..15 tail idle  7%
+coll_x_lead              hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.5@ 6.7 | flight hs  -2.0..+53.3% ripple  42.7 pp   879 alt 10..15 tail idle  7%
+hold_bank5               hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.4@ 5.8 | flight hs  -0.3..+55.0% ripple  40.7 pp   848 alt 11..14 tail idle  4%
+hold_bank8               hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.4@ 5.8 | flight hs  -0.3..+55.1% ripple  40.9 pp   847 alt 11..14 tail idle  4%
+hold_pr_full             hover thr 0.439 tail 0.244 hs  +0.0% ripple  0.4@ 6.6 | flight hs  -2.5..+46.3% ripple  59.3 pp  1253 alt 11..14 tail idle  5%
+hold_x_lead              hover thr 0.439 tail 0.245 hs  +0.0% ripple  0.4@ 5.8 | flight hs  -0.3..+55.1% ripple  40.9 pp   847 alt 11..14 tail idle  4%
+r_bank_off_L20   release 0.00 s, 0 times, min assist 0.000 | hs min -0.33%
+r_bank95_L20     release 0.04 s, 8 times, min assist -0.019 | hs min -0.33%
+r_bank8_L20      release 0.07 s, 16 times, min assist -0.079 | hs min -0.33%
+r_bank65_L20     release 0.08 s, 22 times, min assist -0.137 | hs min -0.31%
+r_bank5_L20      release 0.14 s, 26 times, min assist -0.091 | hs min -0.33%
+hold_bank8       release 0.02 s, 9 times, min assist -0.007 | hs min -0.28%
+hold_bank5       release 0.05 s, 12 times, min assist -0.062 | hs min -0.28%
+coll_bank8       release 0.05 s, 3 times, min assist -0.079 | hs min -2.03%
+coll_bank5       release 0.08 s, 4 times, min assist -0.199 | hs min -2.03%
+
+== Reruns of the final lead build (lead2*) and references: the first r_lead_* batch had ~216 stalled steps per run; use lead2*
+r_lead2a_L20             peak +20.9% min  -0.3% | +start  95.7 +stop 130.4 -start 169.0 -stop  84.6 +flick  93.7/151.6 -flick  37.0/ 82.6 | sum   845
+r_lead2a_L34             peak +33.5% min  -0.4% | +start  95.7 +stop 117.4 -start 142.8 -stop  84.6 +flick  93.7/137.1 -flick  47.8/ 99.6 | sum   819
+r_lead2b_L20             peak +20.8% min  -0.3% | +start  95.6 +stop 130.8 -start 168.9 -stop  84.5 +flick  93.7/151.4 -flick  37.0/ 81.8 | sum   844
+r_lead2b_L34             peak +33.5% min  -0.4% | +start  95.6 +stop 116.8 -start 142.7 -stop  84.7 +flick  93.7/137.4 -flick  47.8/ 99.2 | sum   818
+r_base2_L20              peak +20.9% min  -0.4% | +start 100.3 +stop 132.1 -start 171.7 -stop  90.4 +flick  96.2/146.4 -flick  37.3/ 88.1 | sum   862
+r_PRfull2_L20            peak +33.1% min  -1.4% | +start  95.6 +stop 122.6 -start 147.9 -stop  84.4 +flick  90.1/133.0 -flick  43.1/ 89.7 | sum   806

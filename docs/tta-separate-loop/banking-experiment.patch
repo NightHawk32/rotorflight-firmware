@@ -1,0 +1,141 @@
+diff --git a/src/main/flight/governor.c b/src/main/flight/governor.c
+index 5c164b2ea6..99d41ec0cc 100644
+--- a/src/main/flight/governor.c
++++ b/src/main/flight/governor.c
+@@ -19,6 +19,7 @@
+ #include <stdint.h>
+ #include <string.h>
+ #include <math.h>
++#include <stdlib.h>
+ 
+ #include "platform.h"
+ 
+@@ -220,10 +221,14 @@ typedef struct {
+     // Separate TTA loop (motorised tail, electric governor)
+     bool            useTTALoop;
+     bool            ttaActive;
++    bool            ttaRelease;
+     float           ttaLoopP;
+     float           ttaBase;
+     float           ttaAssist;
+     difFilter_t     ttaSpeedFilter;
++    filter_t        ttaReleaseFilter;
++    float           ttaReleasePoint;
++    bool            ttaUseRelease;
+ 
+     // Timeouts
+     long            throttleHoldTimeout;
+@@ -407,6 +412,7 @@ static inline bool isAutorotation(void)
+ static void govStopTTA(void)
+ {
+     gov.ttaActive = false;
++    gov.ttaRelease = false;
+     gov.ttaAssist = 0;
+ }
+ 
+@@ -567,8 +573,13 @@ static float govCalcTTA(void)
+  * never pull the headspeed below the target. The assist fades out towards the
+  * headspeed ceiling set by gov_tta_limit, independent of the governor gains.
+  *
+- * At the end of TTA the governor continues from the current headspeed and the held
+- * throttle, and takes the headspeed back to the target at the tracking rate.
++ *  - Release: the yaw PID asks for more tail throttle than the tail motor has, while the
++ *    headspeed is above the requested one. The governor is held, and TTA takes throttle away
++ *    in proportion to the excess demand. The slowing rotor helps the tail. Only the headspeed
++ *    above the requested one is given back, so the release can't pull the headspeed below it.
++ *
++ * At the end of TTA or the release the governor continues from the current headspeed and the
++ * held throttle, and takes the headspeed back to the target at the tracking rate.
+  */
+ #define GOV_TTA_LANDED_DEADBAND 0.10f   // tail throttle below the idle before TTA starts when landed
+ #define GOV_TTA_SPEED_CUTOFF    20.0f   // headspeed rate bandwidth [Hz]
+@@ -591,26 +602,51 @@ static float govTTALoop(float governed)
+     const float excess = ahead * gov.fullHeadSpeed / gov.requestedHeadSpeed - 1.0f;
+     const float room = constrainf((gov.ttaLimit - excess) * GOV_TTA_FADE_SLOPE, 0, 1);
+ 
++    // Release: tail demand beyond full throttle, and headspeed above the requested to give back
++    const float release = filterApply(&gov.ttaReleaseFilter, tail - gov.ttaReleasePoint);
++    const float giveBack = constrainf(excess * GOV_TTA_FADE_SLOPE, 0, 1);
++
+     const bool allowed = gov.motorRPMGood && !isGovSuspend();
+ 
+     float output = governed;
+ 
+-    if (!gov.ttaActive && allowed && error > 0) {
+-        gov.ttaActive = true;
+-        gov.ttaBase = governed - gov.F;
++    if (!gov.ttaActive && !gov.ttaRelease && allowed) {
++        if (error > 0) {
++            gov.ttaActive = true;
++            gov.ttaBase = governed - gov.F;
++        }
++        else if (gov.ttaUseRelease && release > 0 && giveBack > 0) {
++            gov.ttaRelease = true;
++            gov.ttaBase = governed - gov.F;
++        }
+     }
+ 
+-    if (gov.ttaActive) {
++    if (gov.ttaRelease) {
++        if (allowed && release > 0 && giveBack > 0) {
++            gov.ttaAssist = -fminf(gov.ttaLoopP * release, giveBack);
++            output = fminf(governed, gov.ttaBase + gov.F + gov.ttaAssist);
++        }
++        else {
++            // Keep what is left of the extra headspeed, but never aim below the requested
++            if (gov.currentHeadSpeed < gov.targetHeadSpeed)
++                gov.targetHeadSpeed = fmaxf(gov.currentHeadSpeed, gov.requestedHeadSpeed);
++            gov.I = gov.ttaBase;
++            // The governor terms of this cycle still use the old target
++            output = gov.ttaBase + gov.F;
++            govStopTTA();
++        }
++    }
++    else if (gov.ttaActive) {
+         if (allowed && error > 0) {
+             gov.ttaAssist = fminf(gov.ttaLoopP * error, room);
+-            output = gov.ttaBase + gov.F + gov.ttaAssist;
++            output = fmaxf(governed, gov.ttaBase + gov.F + gov.ttaAssist);
+         }
+         else {
+             if (gov.currentHeadSpeed > gov.targetHeadSpeed) {
+                 gov.targetHeadSpeed = fminf(gov.currentHeadSpeed, gov.requestedHeadSpeed * (1.0f + gov.ttaLimit));
+                 gov.I = gov.ttaBase;
+                 // The governor terms of this cycle still use the old target
+-                output = gov.ttaBase + gov.F;
++                output = fmaxf(governed, gov.ttaBase + gov.F);
+             }
+             govStopTTA();
+         }
+@@ -622,7 +658,7 @@ static float govTTALoop(float governed)
+     DEBUG(TTA, 3, gov.ttaAssist * 1000);
+     DEBUG(TTA, 4, gov.targetHeadSpeed);
+     DEBUG(TTA, 5, gov.ttaBase * 1000);
+-    DEBUG(TTA, 6, gov.ttaActive);
++    DEBUG(TTA, 6, gov.ttaActive - gov.ttaRelease);
+     DEBUG(TTA, 7, tail * 1000);
+ 
+     return output;
+@@ -1054,10 +1090,11 @@ static void govPIDControl(float minThrottle, float maxThrottle, float maxRate)
+     // Governor PIDF sum
+     gov.pidSum = gov.P + gov.I + gov.C + gov.D + gov.F;
+ 
+-    // TTA takes over while it asks for more than the governor, which is then held
++    // TTA takes over while it asks for more than the governor, or the release for less.
++    // The governor is then held.
+     if (gov.useTTALoop) {
+         const float tta = govTTALoop(gov.pidSum);
+-        if (tta > gov.pidSum) {
++        if (tta != gov.pidSum) {
+             gov.pidSum = tta;
+             gov.C = 0;
+         }
+@@ -1778,6 +1815,8 @@ void INIT_CODE governorInit(const pidProfile_t *pidProfile)
+             lowpassFilterInit(&gov.motorRPMFilter, LPF_PT2, governorConfig()->gov_rpm_filter, gyro.targetRateHz, 0);
+             lowpassFilterInit(&gov.ttaFilter, LPF_PT2, governorConfig()->gov_tta_filter, gyro.targetRateHz, 0);
+             difFilterInit(&gov.ttaSpeedFilter, GOV_TTA_SPEED_CUTOFF, gyro.targetRateHz);
++            lowpassFilterInit(&gov.ttaReleaseFilter, LPF_PT2, governorConfig()->gov_tta_filter, gyro.targetRateHz, 0);
++            { const char *e = getenv("TTA_REL"); gov.ttaReleasePoint = e ? (float)atof(e) : 1.0f; e = getenv("TTA_BANK"); gov.ttaUseRelease = e ? atoi(e) : 1; }
+             lowpassFilterInit(&gov.precompFilter, LPF_PT2, governorConfig()->gov_ff_filter, gyro.targetRateHz, 0);
+ 
+             governorInitProfile(pidProfile);

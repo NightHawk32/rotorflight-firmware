@@ -1,0 +1,115 @@
+diff --git a/src/main/flight/governor.c b/src/main/flight/governor.c
+index 5c164b2ea6..71babfe56f 100644
+--- a/src/main/flight/governor.c
++++ b/src/main/flight/governor.c
+@@ -575,6 +575,8 @@ static float govCalcTTA(void)
+ #define GOV_TTA_SPEED_LEAD      0.05f   // headspeed prediction [s]
+ #define GOV_TTA_FADE_SLOPE      4.0f    // max assist per headspeed left below the ceiling
+ 
++float expEnv(const char *n, float d);
++float getTailMotorSlowDemand(void);
+ static float govTTALoop(float governed)
+ {
+     const float tail = getTailMotorDemand();
+@@ -583,7 +585,11 @@ static float govTTALoop(float governed)
+     // stay available then, but only for a clear demand: on the ground the tail just idles, and a
+     // small steady demand would hold the governor for no reason.
+     const float start = getTailMotorFloor() - (isAirborne() ? 0 : GOV_TTA_LANDED_DEADBAND);
+-    const float error = filterApply(&gov.ttaFilter, start - tail);
++    static difFilter_t pf; static float lead = -1, land, cap;
++    if (lead < 0) { lead = expEnv("TTA_LEAD", 0) / 1000; land = expEnv("TTA_LAND", 0); cap = expEnv("TTA_CAP", 9); difFilterInit(&pf, expEnv("TTA_CUT", 20), gyro.targetRateHz); }
++    const float rate = difFilterApply(&pf, getTailMotorSlowDemand());
++    const float early = (isAirborne() || land) ? fminf(fmaxf(-rate, 0) * lead, cap) : 0;
++    const float error = filterApply(&gov.ttaFilter, start - tail + early);
+ 
+     // Headspeed above the requested, predicted ahead by the lag of the RPM filter and the motor
+     const float speed = gov.currentHeadSpeed / gov.fullHeadSpeed;
+@@ -621,7 +627,7 @@ static float govTTALoop(float governed)
+     DEBUG(TTA, 2, room * 1000);
+     DEBUG(TTA, 3, gov.ttaAssist * 1000);
+     DEBUG(TTA, 4, gov.targetHeadSpeed);
+-    DEBUG(TTA, 5, gov.ttaBase * 1000);
++    DEBUG(TTA, 5, early * 1000);
+     DEBUG(TTA, 6, gov.ttaActive);
+     DEBUG(TTA, 7, tail * 1000);
+ 
+diff --git a/src/main/flight/mixer.c b/src/main/flight/mixer.c
+index f7e893ac75..4c19e98a78 100644
+--- a/src/main/flight/mixer.c
++++ b/src/main/flight/mixer.c
+@@ -156,6 +156,18 @@ float getTailMotorDemand(void)
+     return yaw * mixerRotationSign() + mixer.tailCenterTrim;
+ }
+ 
++float getTailMotorSlowDemand(void)
++{
++    const mixerInput_t *in = mixerInputs(MIXER_IN_STABILIZED_YAW);
++    const float yaw = constrainf(pidGetSlowOutput(PID_YAW) - pidGetYawInertiaPrecomp(), in->min / 1000.0f, in->max / 1000.0f);
++
++    return yaw * mixerRotationSign() + mixer.tailCenterTrim;
++}
++
++#include <stdlib.h>
++float expEnv(const char *n, float d);
++float expEnv(const char *n, float d) { const char *e = getenv(n); return e ? (float)atof(e) : d; }
++
+ bool mixerSaturated(uint8_t index)
+ {
+     return (mixer.saturation[index] > 0);
+@@ -432,6 +444,15 @@ static void mixerUpdateMotorizedTail(void)
+         // Add center trim
+         float throttle = yaw + mixer.tailCenterTrim;
+ 
++        {
++            static difFilter_t lf; static float lead = -1;
++            if (lead < 0) { lead = expEnv("TAIL_LEAD", 0) / 1000; difFilterInit(&lf, 10, pidGetPidFrequency()); }
++            const float slow = pidGetSlowOutput(PID_YAW) * mixerRotationSign() + mixer.tailCenterTrim;
++            const float rate = difFilterApply(&lf, slow);
++            if (rate < -2.0f)
++                throttle += fmaxf((rate + 2.0f) * lead, -0.5f * fmaxf(throttle - mixer.tailMotorIdle, 0));
++        }
++
+         // Apply minimum throttle
+         throttle = fmaxf(throttle, mixer.tailMotorIdle);
+ 
+diff --git a/src/main/flight/mixer.h b/src/main/flight/mixer.h
+index 072065c404..5a9a326b2a 100644
+--- a/src/main/flight/mixer.h
++++ b/src/main/flight/mixer.h
+@@ -73,6 +73,7 @@ float mixerGetOutput(uint8_t index);
+ float getCyclicDeflection(void);
+ 
+ float getTailMotorDemand(void);
++float getTailMotorSlowDemand(void);
+ float getTailMotorFloor(void);
+ 
+ bool mixerSaturated(uint8_t index);
+diff --git a/src/main/flight/pid.c b/src/main/flight/pid.c
+index c92aac3b59..bf7f43d293 100644
+--- a/src/main/flight/pid.c
++++ b/src/main/flight/pid.c
+@@ -97,6 +97,12 @@ float pidGetOutput(int axis)
+     return pid.data[axis].pidSum;
+ }
+ 
++float pidGetSlowOutput(int axis)
++{
++    // P + I + F (feedforward and precomp), without the fast D and B terms
++    return pid.data[axis].P + pid.data[axis].I + pid.data[axis].F;
++}
++
+ float pidGetYawInertiaPrecomp(void)
+ {
+     // Main rotor inertia precomp included in the yaw output, with direction
+diff --git a/src/main/flight/pid.h b/src/main/flight/pid.h
+index 7a95202d47..08790b422e 100644
+--- a/src/main/flight/pid.h
++++ b/src/main/flight/pid.h
+@@ -168,6 +168,7 @@ float pidGetPidFrequency(void);
+ float pidGetSetpoint(int axis);
+ float pidGetOutput(int axis);
+ float pidGetYawInertiaPrecomp(void);
++float pidGetSlowOutput(int axis);
+ 
+ float pidGetCollective(void);
+ 
