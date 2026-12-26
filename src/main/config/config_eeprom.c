@@ -369,15 +369,6 @@ static const configRecord_t *findEEPROM(const pgRegistry_t *reg, configRecordFla
     return NULL;
 }
 
-// Remember the current settings as the stored ones. writeSettingsToEEPROM() skips the write when
-// nothing differs from them, so call this whenever the settings and the EEPROM are the same.
-static void updateStoredHashes(void)
-{
-    PG_FOREACH(reg) {
-        *reg->fnv_hash = fnv_update(FNV_OFFSET_BASIS, reg->address, pgSize(reg));
-    }
-}
-
 // Initialize all PG records from EEPROM.
 // This functions processes all PGs sequentially, scanning EEPROM for each one. This is suboptimal,
 //   but each PG is loaded/initialized exactly once and in defined order.
@@ -397,11 +388,23 @@ bool loadEEPROM(void)
 
             success = false;
         }
+        *reg->fnv_hash = fnv_update(FNV_OFFSET_BASIS, reg->address, pgSize(reg));
     }
 
-    updateStoredHashes();
-
     return success;
+}
+
+// Renew the hashes after a write, or the next one is compared against the settings of the last load.
+// Taken from the EEPROM, not from the settings: a save can fail and leave the previous copy, still
+// valid, in place. The settings then differ from it and the next write is not skipped.
+static void updateStoredHashes(void)
+{
+    PG_FOREACH(reg) {
+        const configRecord_t *rec = findEEPROM(reg, CR_CLASSICATION_SYSTEM);
+        if (rec) {
+            *reg->fnv_hash = fnv_update(FNV_OFFSET_BASIS, rec->pg, rec->size - offsetof(configRecord_t, pg));
+        }
+    }
 }
 
 static bool writeSettingsToEEPROM(void)
