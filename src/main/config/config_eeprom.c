@@ -369,6 +369,15 @@ static const configRecord_t *findEEPROM(const pgRegistry_t *reg, configRecordFla
     return NULL;
 }
 
+// Remember the current settings as the stored ones. writeSettingsToEEPROM() skips the write when
+// nothing differs from them, so call this whenever the settings and the EEPROM are the same.
+static void updateStoredHashes(void)
+{
+    PG_FOREACH(reg) {
+        *reg->fnv_hash = fnv_update(FNV_OFFSET_BASIS, reg->address, pgSize(reg));
+    }
+}
+
 // Initialize all PG records from EEPROM.
 // This functions processes all PGs sequentially, scanning EEPROM for each one. This is suboptimal,
 //   but each PG is loaded/initialized exactly once and in defined order.
@@ -388,8 +397,9 @@ bool loadEEPROM(void)
 
             success = false;
         }
-        *reg->fnv_hash = fnv_update(FNV_OFFSET_BASIS, reg->address, pgSize(reg));
     }
+
+    updateStoredHashes();
 
     return success;
 }
@@ -476,6 +486,7 @@ void writeConfigToEEPROM(void)
 
 
     if (success && isEEPROMVersionValid() && isEEPROMStructureValid()) {
+        updateStoredHashes();
         return;
     }
 
