@@ -73,6 +73,9 @@ static fbusGpsData_t fbusGps;
 #define FBUS_GPS_NEW_LONGITUDE  (1 << 1)
 #define FBUS_GPS_NEW_POSITION   (FBUS_GPS_NEW_LATITUDE | FBUS_GPS_NEW_LONGITUDE)
 static volatile uint8_t fbusGpsNewPosition;
+// Time of the last latitude or longitude. fbusGps.lastUpdateUs is refreshed by every
+// GPS value, so it cannot tell when a half position is too old to be completed.
+static timeUs_t fbusGpsPositionUs;
 
 static fbusServoData_t fbusServo;
 static fbusCurrentData_t fbusCurrent;
@@ -91,6 +94,7 @@ void fbusSensorInit(void)
 {
     memset(&fbusGps, 0, sizeof(fbusGpsData_t));
     fbusGpsNewPosition = 0;
+    fbusGpsPositionUs = 0;
     memset(&fbusServo, 0, sizeof(fbusServoData_t));
     memset(&fbusCurrent, 0, sizeof(fbusCurrentData_t));
     memset(&fbusEsc, 0, sizeof(fbusEscData_t));
@@ -523,6 +527,7 @@ bool fbusSensorProcessDataWithSource(uint8_t physicalId, uint16_t appId, uint32_
                 fbusGps.latitude = fbusGpsConvertLatLon(data);
                 fbusGpsNewPosition |= FBUS_GPS_NEW_LATITUDE;
             }
+            fbusGpsPositionUs = currentTimeUs;
             fbusGps.hasPosition = true;
             fbusGps.lastUpdateUs = currentTimeUs;  
 
@@ -708,14 +713,22 @@ void fbusSensorObservePhysicalId(uint8_t physicalId)
 
 void fbusSensorUpdate(timeUs_t currentTimeUs)
 {
-    if (fbusGps.lastUpdateUs > 0 && cmpTimeUs(currentTimeUs, fbusGps.lastUpdateUs) > 1000000) {
-        fbusGps.hasPosition = false;
-        fbusGps.hasAltitude = false;
-        fbusGps.hasSpeed = false;
-        fbusGps.hasCourse = false;
-        fbusGps.hasTime = false;
-        fbusGps.hasDate = false;
-        fbusGpsNewPosition = 0;
+    // F.Bus frames are parsed in the UART RX callback: check and expire in one block, so
+    // that a value received in between is not cleared.
+    ATOMIC_BLOCK(NVIC_PRIO_MAX) {
+        if (fbusGps.lastUpdateUs > 0 && cmpTimeUs(currentTimeUs, fbusGps.lastUpdateUs) > 1000000) {
+            fbusGps.hasPosition = false;
+            fbusGps.hasAltitude = false;
+            fbusGps.hasSpeed = false;
+            fbusGps.hasCourse = false;
+            fbusGps.hasTime = false;
+            fbusGps.hasDate = false;
+        }
+
+        // A latitude must not pair with a much later longitude, or the other way round
+        if (fbusGpsNewPosition && cmpTimeUs(currentTimeUs, fbusGpsPositionUs) > 1000000) {
+            fbusGpsNewPosition = 0;
+        }
     }
     
     if (fbusServo.lastUpdateUs > 0 && cmpTimeUs(currentTimeUs, fbusServo.lastUpdateUs) > 1000000) {

@@ -316,6 +316,7 @@ TEST(FbusGpsConvertTest, SpeedInCmPerSecond)
 static const uint8_t GPS_ID = 0x03;
 static const uint16_t GPS_LAT_LON = 0x0800;
 static const uint32_t GPS_LON_BIT = 1U << 31;
+static const uint16_t GPS_ALTITUDE = 0x0820;
 
 class FbusGpsFeedTest : public ::testing::Test {
 protected:
@@ -388,4 +389,25 @@ TEST_F(FbusGpsFeedTest, HalfPositionDoesNotOutliveTheTimeout)
     // a longitude after the GPS went stale does not pair with the old latitude
     fbusSensorProcessData(GPS_ID, GPS_LAT_LON, GPS_LON_BIT | 300000);
     EXPECT_FALSE(update());
+}
+
+TEST_F(FbusGpsFeedTest, HalfPositionExpiresWhileOtherValuesArrive)
+{
+    fbusSensorProcessData(GPS_ID, GPS_LAT_LON, 600000);
+
+    // altitude keeps the GPS data fresh, but not the pending latitude
+    for (int i = 0; i < 10; i++) {
+        testTimeUs += 200000;
+        fbusSensorProcessData(GPS_ID, GPS_ALTITUDE, 1000);
+        EXPECT_FALSE(update());
+    }
+    fbusSensorProcessData(GPS_ID, GPS_LAT_LON, GPS_LON_BIT | 300000);
+    EXPECT_FALSE(update());
+
+    // the longitude is new: the next latitude completes the position
+    testTimeUs += 200000;
+    fbusSensorProcessData(GPS_ID, GPS_LAT_LON, 600010);
+    EXPECT_TRUE(update());
+    EXPECT_EQ(fbusGpsConvertLatLon(600010), gpsSol.llh.lat);
+    EXPECT_EQ(fbusGpsConvertLatLon(300000), gpsSol.llh.lon);
 }
