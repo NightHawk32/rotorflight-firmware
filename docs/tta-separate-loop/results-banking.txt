@@ -1,0 +1,79 @@
+run                             error start tq start tail stop tq stop tail  peak %  min %
+fit_bench_ma_L20                                                              +36.7   -4.7
+fit_bench_new_full_L20                                                        +66.3   -2.9
+fit_bench_pr_full_L20                                                         +36.9   -4.5
+fit_bench_proto_L20                                                           +66.4   -2.9
+fit_coll_ma_L20                                                               +15.9   -2.0
+fit_coll_new_full_L20                                                         +19.9   -2.0
+fit_coll_pr_full_L20                                                          +28.8   -4.8
+fit_coll_proto_L20                                                            +19.8   -2.0
+fit_hold_ma_L20                                                               +24.4   -0.4
+fit_hold_new_full_L20                                                         +20.8   -0.1
+fit_hold_pr_full_L20                                                          +30.8   -2.6
+fit_hold_proto_L20                                                            +20.8   -0.6
+fit_hover_ma_L20                                                               +0.3   -0.2
+fit_hover_new_full_L20                                                         +0.3   -0.2
+fit_hover_pr_full_L20                                                          +0.3   -0.2
+fit_hover_proto_L20                                                            +0.3   -0.2
+fit_piro_expany_L20              2626      953        570     456       956   +20.8   -0.4
+fit_piro_expany_L30              2572      930        575     460       935   +29.7   -0.2
+fit_piro_expg3_L20               2611      942        569     449       956   +20.8   -0.3
+fit_piro_expg8_L20               2618      948        570     452       958   +20.9   -0.2
+fit_piro_expp1_L20               2616      944        571     449       959   +20.9   -0.2
+fit_piro_expp3_L20               2615      947        570     451       959   +20.8   -0.1
+fit_piro_ma_L20                  2744      977        573     513       987   +22.6   -1.1
+fit_piro_new_bank_L20            2632      948        572     455       961   +20.8   -0.3
+fit_piro_new_full_L20            2616      948        570     452       958   +20.8   -0.4
+fit_piro_new_full_L40            2553      910        581     490       913   +38.9   -0.4
+fit_piro_new_thr_L20             2622      953        574     451       964   +20.9   -0.6
+fit_piro_newfull_L30             2575      929        575     462       934   +29.7   -0.2
+fit_piro_pr_base_L20             2570      959        561     490       964   +22.4   -0.7
+fit_piro_pr_full60_L20           2355      892        565     434       909   +33.4   -1.6
+fit_piro_pr_full_L20             2457      917        569     454       921   +33.1   -2.1
+fit_piro_pr_full_L40             2387      890        570     471       879   +44.3   -2.2
+fit_piro_prbank_L20              2470      917        569     455       922   +33.3   -2.5
+fit_piro_proto_L20               2646      958        575     459       970   +20.8   -0.7
+fit_piro_proto_L40               2523      922        579     475       921   +40.4   -0.7
+fit_piro_prthr_L20               2562      958        562     488       962   +22.3   -0.6
+fit_ramp_expany_L20              1699      788        362     316       733   +20.8   -0.3
+fit_ramp_expany_L30              1652      777        358     313       725   +29.8   -0.1
+fit_ramp_expg3_L20               1689      784        362     313       733   +20.9   -0.4
+fit_ramp_expg8_L20               1689      787        362     316       731   +20.8   -0.4
+fit_ramp_expp1_L20               1686      784        361     313       733   +20.8   -0.4
+fit_ramp_expp3_L20               1690      787        362     316       731   +20.8   -0.4
+fit_ramp_ma_L20                  1743      804        371     344       765   +21.6   -0.8
+fit_ramp_new_bank_L20            1701      796        363     317       751   +20.8   -0.3
+fit_ramp_new_full_L20            1687      783        361     312       732   +20.8   -0.4
+fit_ramp_new_full_L40            1632      757        361     326       714   +38.7   -0.4
+fit_ramp_new_thr_L20             1686      803        362     321       751   +20.8   -0.8
+fit_ramp_newfull_L30             1649      774        358     312       723   +29.8   -0.4
+fit_ramp_pr_base_L20             1611      780        357     321       735   +22.0   -0.5
+fit_ramp_pr_full60_L20           1518      769        349     307       726   +33.2   -1.1
+fit_ramp_pr_full_L20             1571      759        353     308       709   +30.8   -2.2
+fit_ramp_pr_full_L40             1532      728        355     312       680   +42.3   -2.1
+fit_ramp_prbank_L20              1586      756        357     311       707   +31.9   -2.5
+fit_ramp_proto_L20               1690      799        364     322       752   +20.8   -0.7
+fit_ramp_proto_L40               1610      767        370     339       725   +39.4   -0.5
+fit_ramp_prthr_L20               1603      781        354     317       732   +21.5   -0.5
+lin_piro_ma_L20                  2099      882        518     405       866   +22.6   -1.3
+lin_piro_new_bank_L20            2006      850        519     391       853   +20.8   -0.4
+lin_piro_new_full_L20            1996      846        518     391       849   +20.8   -0.3
+lin_piro_new_full_L40            1856      801        524     417       785   +38.7   -0.3
+lin_piro_new_thr_L20             2008      848        519     388       859   +20.8   -0.4
+lin_piro_pr_base_L20             1998      856        516     392       843   +21.7   -0.9
+lin_piro_pr_full60_L20           1865      796        523     392       797   +32.7   -1.6
+lin_piro_pr_full_L20             1876      793        523     401       796   +32.8   -1.5
+lin_piro_pr_full_L40             1807      771        522     413       754   +44.1   -1.4
+lin_piro_proto_L20               2016      854        518     390       860   +20.8   -0.4
+lin_piro_proto_L40               1870      805        530     398       800   +40.1   -0.4
+lin_ramp_ma_L20                  1296      737        314     258       664   +22.6   -0.8
+lin_ramp_new_bank_L20            1259      723        315     256       670   +20.9   -0.4
+lin_ramp_new_full_L20            1256      723        315     256       669   +20.8   -0.3
+lin_ramp_new_full_L40            1159      656        321     275       610   +38.7   -0.4
+lin_ramp_new_thr_L20             1258      724        317     260       676   +20.8   -0.4
+lin_ramp_pr_base_L20             1257      729        314     253       663   +22.4   -0.5
+lin_ramp_pr_full60_L20           1200      692        319     261       653   +33.0   -1.4
+lin_ramp_pr_full_L20             1185      675        313     259       633   +33.0   -1.4
+lin_ramp_pr_full_L40             1147      646        315     268       600   +45.5   -1.4
+lin_ramp_proto_L20               1263      727        318     260       677   +20.8   -0.3
+lin_ramp_proto_L40               1178      677        328     285       630   +39.4   -0.4
