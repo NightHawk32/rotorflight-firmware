@@ -24,6 +24,7 @@ extern "C" {
 #include "fc/rc.h"
 #include "fc/rc_modes.h"
 #include "fc/runtime_config.h"
+#include "build/debug.h"
 #include "flight/governor.h"
 #include "flight/mixer.h"
 #include "sensors/battery.h"
@@ -41,6 +42,7 @@ struct {
     bool airborne;
     float rpm;
     float tailDemand;
+    float yawSetpoint;
     timeMs_t now;
 } input;
 }
@@ -67,6 +69,8 @@ float getTailMotorDemand(void) { return input.tailDemand; }
 bool isMotorFastRpmSourceActive(uint8_t) { return true; }
 timeMs_t millis(void) { return input.now; }
 float pidGetDT(void) { return 0.001f; }
+float getSetpoint(int axis) { return axis == FD_YAW ? input.yawSetpoint : 0; }
+float getMaxSetpoint(int) { return 400; }
 void setArmingDisabled(armingDisableFlags_e) {}
 uint8_t getBatteryVoltageSource(void) { return VOLTAGE_METER_ADC; }
 uint8_t getBatteryCellCount(void) { return 6; }
@@ -545,4 +549,111 @@ TEST_F(GovernorTTALoopTest, PitchTailStaysInTheGovernor)
     input.yaw = 0.10f;
     Update();
     EXPECT_NEAR(0.4f * 0.10f / 1.5f, getTTAIncrease(), 1e-6f);
+}
+
+// gov_tta_threshold and gov_use_tta_banking. The headspeed target is read from DEBUG(TTA, 4),
+// the bank from DEBUG(TTA, 6), which is -bank - 1 during a release.
+class GovernorTTABankingTest : public GovernorTTALoopTest {
+protected:
+    void SetUp() override
+    {
+        GovernorTTALoopTest::SetUp();
+        profile.governor.flags |= BIT(GOV_FLAG_TTA_BANKING);
+        profile.governor.tta_bank_limit = 10;
+        profile.governor.tta_bank_rate = 20;    // 400 rpm/s
+        profile.governor.tta_bank_release = 50;
+        debugMode = DEBUG_TTA;
+        input.yawSetpoint = 0;
+    }
+
+    int Target() { return debug[4]; }
+    int Bank() { return debug[6]; }
+
+    // TTA speeds the headspeed up from 2000 to the given ratio
+    void Assist(float ratio)
+    {
+        input.tailDemand = -0.20f;
+        Update();
+        HeadSpeed(ratio);
+        Run(200);
+    }
+};
+
+TEST_F(GovernorTTABankingTest, ThresholdStartsTTAAboveTheIdle)
+{
+    profile.governor.tta_threshold = 200;
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = 0.10f;                   // above the idle, below the threshold
+    Run(200);
+    EXPECT_NEAR(base + 0.4f * 0.10f, getGovernorOutput(), 5e-3f);
+}
+
+TEST_F(GovernorTTABankingTest, BanksTheHeadSpeedThatTTAAdded)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    Assist(1.05f);
+    EXPECT_NEAR(100, Bank(), 3);
+}
+
+TEST_F(GovernorTTABankingTest, DoesNotBankHeadSpeedThatWasThereBefore)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    HeadSpeed(1.08f);                           // e.g. from unloading the rotor
+    Run(100);
+    input.tailDemand = 0.04f;                   // a tiny TTA
+    Run(100);
+    EXPECT_LT(Bank(), 5);
+}
+
+TEST_F(GovernorTTABankingTest, BankIsLimited)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    Assist(1.18f);
+    EXPECT_NEAR(200, Bank(), 3);
+}
+
+TEST_F(GovernorTTABankingTest, BankIsHeldAtFullTorqueRateAndWindsDownAtCentre)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    Assist(1.05f);
+    input.yawSetpoint = -400 * mixerRotationSign();  // full rate in the torque direction
+    input.tailDemand = 0.25f;
+    Run(300);
+    EXPECT_NEAR(100, Bank(), 3);
+    EXPECT_NEAR(2100, Target(), 5);
+    input.yawSetpoint = 0;
+    Run(300);
+    EXPECT_EQ(0, Bank());
+    EXPECT_NEAR(2000, Target(), 5);
+}
+
+TEST_F(GovernorTTABankingTest, ReleaseCutsThrottleAndDropsTheBank)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    Assist(1.05f);
+    input.tailDemand = 0.80f;                   // tail beyond the release point
+    Run(100);
+    EXPECT_NEAR(base - 0.4f * 0.30f, getGovernorOutput(), 0.02f);
+    EXPECT_LT(Bank(), 0);
+}
+
+TEST_F(GovernorTTABankingTest, ReleaseStopsAtTheRequestedHeadSpeed)
+{
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    const float base = getGovernorOutput();
+    input.tailDemand = 0.80f;
+    Run(200);
+    EXPECT_NEAR(base, getGovernorOutput(), 5e-3f);
+}
+
+TEST_F(GovernorTTABankingTest, NoBankOrReleaseWhenOff)
+{
+    profile.governor.flags &= ~BIT(GOV_FLAG_TTA_BANKING);
+    ASSERT_NO_FATAL_FAILURE(EnterGoverned());
+    Assist(1.05f);
+    input.tailDemand = 0.80f;
+    Run(100);
+    EXPECT_EQ(0, Bank());
 }

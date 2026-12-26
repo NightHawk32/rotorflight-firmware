@@ -41,6 +41,7 @@ typedef enum {
     GOV_FLAG_VOLTAGE_COMP           = 3,
     GOV_FLAG_PID_SPOOLUP            = 4,
     GOV_FLAG_DYN_MIN_THROTTLE       = 6,
+    GOV_FLAG_TTA_BANKING            = 7,
 } govFlags_e;
 
 typedef struct {
@@ -65,6 +66,10 @@ typedef struct {
     uint8_t     collective_curve;
     uint8_t     fallback_drop;
     uint8_t     dyn_min_throttle;
+    uint8_t     tta_threshold;      // Motorised tail: tail throttle [permille] below which TTA starts
+    uint8_t     tta_bank_limit;     // TTA banking: max bank [% of headspeed]
+    uint8_t     tta_bank_rate;      // TTA banking: wind-down rate [% of headspeed per second]
+    uint8_t     tta_bank_release;   // TTA banking: tail throttle [%] above which the bank is released
 } governorProfile_t;
 
 #define GOV_THROTTLE_CURVE_POINTS    9
