@@ -180,3 +180,13 @@ TEST(CLIUnittest, TestIncompleteCommands)
     cliColor("color", index);
     EXPECT_FALSE(parserArgWasNull);
 }
+
+// A negative index must be refused before it is used on the arrays.
+TEST(CLIUnittest, TestNegativeIndex)
+{
+    char cmdline[] = "-1 0,0,0";
+    parserIndexWasNegative = false;
+    cliLed("led", cmdline);
+    cliColor("color", cmdline);
+    EXPECT_FALSE(parserIndexWasNegative);
+}
